@@ -23,6 +23,8 @@ node scripts/detect-da.mjs <client_id> <client_secret>
 
 - 订阅热更新(不重启):
 
+  拉取订阅的机器需要 Python 3、PyYAML 和 dnspython 2.x（可在虚拟环境运行 `python -m pip install PyYAML 'dnspython>=2,<3'`，并用 `PYTHON` 指定解释器）。VPS 需要 Python 3 和 PyYAML。订阅提供 HTTPS 节点 DNS 时，每次更新会重新查询节点地址。若 VPS 无法访问订阅或其 DNS，在本机设置 `SERVER=root@服务器`、`SUB_URL` 并运行 `bash scripts/push-clash-config.sh`。更新脚本通过生产代理访问 DeviantArt 首页，收到 HTTP 200 才保留新配置。
+
   ```bash
   SUB_URL="https://你的机场/订阅" ./scripts/refresh-clash.sh
   ```

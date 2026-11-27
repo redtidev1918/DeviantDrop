@@ -35,10 +35,12 @@ Day-to-day operations when the server already runs a system-level clash
   SUB_URL="https://your-airport/subscription" ./scripts/refresh-clash.sh
   ```
 
-  If the airport endpoint cannot be fetched from that server (403 / backend timeout), fetch it
-  on a machine that can and copy it over:
-  `scp sub.yaml root@server:/tmp/`, then over ssh `cp` it onto `/etc/mihomo/config.yaml` and
-  `systemctl restart clash`.
+  On the fetching machine, install PyYAML and dnspython 2.x in a Python 3 environment.
+  Set `PYTHON` to its interpreter if needed. The VPS needs Python 3 and PyYAML.
+  If only your local machine can reach the subscription or its node DNS, set
+  `SERVER=root@server` and `SUB_URL` there and run `bash scripts/push-clash-config.sh`.
+  Both scripts refresh node addresses from the profile's HTTPS resolvers and check
+  DeviantArt through the production proxy. A failed check restores the previous configuration.
 - WebUI (open in your local browser, no public port): tunnel 9090 over SSH to your machine:
 
   ```bash
