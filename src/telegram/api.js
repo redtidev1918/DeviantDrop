@@ -100,6 +100,39 @@ function telegramBackoffSeconds(status, result, attempt) {
   return null;
 }
 
+// Scope cached identity to the current token. A self-hosted bot may use a
+// different username; never infer it from the product name or a chat message.
+const botIdentities = new WeakMap();
+
+export function rememberBotUsername(env, username) {
+  if (username) {
+    botIdentities.set(env, { token: env.BOT_TOKEN, username: Promise.resolve(username.toLowerCase()) });
+  } else {
+    botIdentities.delete(env);
+  }
+}
+
+export async function currentBotUsername(env) {
+  const token = env.BOT_TOKEN;
+  if (!token) return null;
+  let identity = botIdentities.get(env);
+  if (identity?.token !== token) {
+    identity = {
+      token,
+      // The standalone Worker has no Node startup preflight; resolve on
+      // demand, sharing a single request across concurrent addressed updates.
+      username: telegramOnce(env, 'getMe', {}).then(
+        (bot) => typeof bot?.username === 'string' ? bot.username.toLowerCase() : null,
+        () => null,
+      ),
+    };
+    botIdentities.set(env, identity);
+  }
+  const username = await identity.username;
+  if (!username && botIdentities.get(env) === identity) botIdentities.delete(env);
+  return env.BOT_TOKEN === token ? username : null;
+}
+
 export async function telegram(env, method, body) {
   const startedAt = Date.now();
   const fields = sendFields(method, body);

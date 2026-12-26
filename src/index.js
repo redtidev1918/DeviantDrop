@@ -8,7 +8,7 @@ import { normalizeArtwork, titleWithAuthor } from "./deviantart/media-normalizer
 import { probeWebSession } from "./deviantart/web-session.js";
 import { WEB_SESSION_STATUS } from "./auth/cookie-store.js";
 import { sendArtworkPlan, sendFileIdPlan, filesFromResults } from "./telegram/sender.js";
-import { telegram, TelegramDeliveryUncertainError, TelegramPartialDeliveryError, TelegramRateLimitError, preserveConfirmedDelivery } from "./telegram/api.js";
+import { telegram, currentBotUsername, TelegramDeliveryUncertainError, TelegramPartialDeliveryError, TelegramRateLimitError, preserveConfirmedDelivery } from "./telegram/api.js";
 import { healthPayload, event, bump, setComponent } from "./runtime/status.js";
 import { DA_HEADERS } from "./deviantart/http.js";
 const MAX_LINKS = 5;
@@ -35,6 +35,7 @@ const HINT_TEXT = `没有找到可下载的 DeviantArt 链接。\n\n发送 Devia
 const UPDATE_REJECTION_REASONS = new Set([
   "no_chat",              // 结构里没有 chat（非面向聊天的 update）
   "duplicate_update_id",  // Telegram 重试的同一个 update
+  "foreign_command",      // 明确发给别的 Bot，或本 Bot 身份暂时未获核实
   "not_allowed",          // ALLOWED_USER_IDS 白名单拒绝
   "own_forward",          // 用户把 Bot 自己的回复转发回来
   "no_text",              // 无 caption 的图片/贴纸等，静默忽略
@@ -203,6 +204,13 @@ export async function handleUpdate(update, env, origin = null) {
 }
 
 async function handleMessage(message, env, origin) {
+  const text = message.text ?? message.caption ?? "";
+  // Telegram's bot_command entity spans both /command and @username.
+  // Check the addressed recipient before permission replies or link extraction.
+  const [, commandName, recipient] = text.match(/^\/(\w+)(?:@(\w+))?(?:\s|$)/) ?? [];
+  if (recipient && recipient.toLowerCase() !== await currentBotUsername(env)) return "foreign_command";
+  const name = commandName?.toLowerCase();
+
   const allowed = String(env.ALLOWED_USER_IDS ?? "")
     .split(",")
     .map((value) => value.trim())
@@ -218,7 +226,7 @@ async function handleMessage(message, env, origin) {
   }
 
   // 管理员命令：/login（Web OAuth 重新授权）、/status（各组件状态）。
-  const adminCommand = (message.text ?? "").match(/^\/(login|status|cookies?)(?:@\w+)?(?:\s|$)/i)?.[1]?.toLowerCase();
+  const adminCommand = message.text != null && /^(login|status|cookies?)$/.test(name ?? "") ? name : null;
   if (adminCommand) {
     await handleAdminCommand(adminCommand, message, env);
     return "admin_command";
@@ -228,9 +236,8 @@ async function handleMessage(message, env, origin) {
   // 静默忽略，避免把刚下载过的作品再抓一遍。
   if (isOwnForward(message, env)) return "own_forward";
 
-  const text = message.text ?? message.caption ?? "";
   const entities = message.text != null ? message.entities : message.caption_entities;
-  const command = text.match(/^\/(start|help|about)(?:@\w+)?(?:\s|$)/i)?.[1]?.toLowerCase();
+  const command = /^(start|help|about)$/.test(name ?? "") ? name : null;
   const links = extractDeviantArtUrls(text, entities);
   if (command && !links.length) {
     await telegram(env, "sendMessage", {
