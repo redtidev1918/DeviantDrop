@@ -10,6 +10,13 @@
 
 ---
 
+## [1.16.5](https://github.com/redtidev1918/DeviantDrop/compare/v1.16.4...v1.16.5) (2026-12-26)
+
+
+### Bug Fixes
+
+* **telegram:** ignore commands addressed to other bots ([#81](https://github.com/redtidev1918/DeviantDrop/issues/81)) ([fff6396](https://github.com/redtidev1918/DeviantDrop/commit/fff639626689d020d2c08b47c4cd3b1214eb030f))
+
 ## [1.16.4](https://github.com/redtidev1918/DeviantDrop/compare/v1.16.3...v1.16.4) (2026-11-04)
 
 
