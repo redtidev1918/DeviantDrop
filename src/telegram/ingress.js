@@ -22,7 +22,7 @@
 // 429 / 5xx / 超时 / DNS / 网络都算「延期」，绝不让一次网络抖动把正确的新 token 判死。
 
 import { event, bump, setComponent } from '../runtime/status.js';
-import { registerCommands } from './api.js';
+import { registerCommands, rememberBotUsername } from './api.js';
 
 const TELEGRAM_API = 'https://api.telegram.org';
 
@@ -343,6 +343,7 @@ export class TelegramIngressController {
   }
 
   #markAuthOk({ botId = null, botUsername = null } = {}) {
+    rememberBotUsername(this.env, botUsername);
     setComponent('telegram_auth', { state: 'ok', ok: true, critical: true, detail: null });
     setComponent('telegram_bot', {
       state: botUsername ? `@${botUsername}` : 'unknown',
